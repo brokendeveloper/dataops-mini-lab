@@ -1,8 +1,8 @@
 .venv/
 __pycache__/
 *.pyc
-*.duckdb
-target/
-dbt_packages/
+.env
 .ipynb_checkpoints/
 .DS_Store
+data/raw/*.csv
+*.duckdb
