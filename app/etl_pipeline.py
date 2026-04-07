@@ -131,6 +131,96 @@ def transform(conn: duckdb.DuckDBPyConnection) -> None:
     print(f"  ✔ analytics_orders: {count:,} registros consolidados")
 
 
+# ─────────────────────────── QUERIES ANALÍTICAS ─────────────────
+
+def run_analytics(conn: duckdb.DuckDBPyConnection) -> None:
+    """
+    Executa as 5 consultas analíticas obrigatórias e exibe os resultados.
+
+    Consultas:
+    1. Faturamento total por mês
+    2. Faturamento por categoria de produto
+    3. Quantidade de pedidos por estado
+    4. Ticket médio por cliente (top 10)
+    5. Top 10 produtos mais vendidos
+
+    Args:
+        conn: Conexão ativa com o banco DuckDB.
+    """
+    print("\n[ANALYTICS] Executando consultas analíticas...")
+
+    print("\n── 1. Faturamento total por mês ──────────────────────")
+    q1 = conn.execute("""
+        SELECT
+            strftime(order_date, '%Y-%m') AS month,
+            ROUND(SUM(total_price), 2)    AS revenue
+        FROM analytics_orders
+        WHERE status = 'delivered'
+        GROUP BY month
+        ORDER BY month
+    """).fetchdf()
+    print(q1.to_string(index=False))
+
+    print("\n── 2. Faturamento por categoria ──────────────────────")
+    q2 = conn.execute("""
+        SELECT
+            category,
+            ROUND(SUM(total_price), 2) AS revenue,
+            COUNT(DISTINCT order_id)   AS total_orders
+        FROM analytics_orders
+        WHERE status = 'delivered'
+        GROUP BY category
+        ORDER BY revenue DESC
+    """).fetchdf()
+    print(q2.to_string(index=False))
+
+    print("\n── 3. Pedidos por estado ─────────────────────────────")
+    q3 = conn.execute("""
+        SELECT
+            state,
+            COUNT(DISTINCT order_id) AS total_orders
+        FROM analytics_orders
+        GROUP BY state
+        ORDER BY total_orders DESC
+        LIMIT 15
+    """).fetchdf()
+    print(q3.to_string(index=False))
+
+    print("\n── 4. Ticket médio por cliente (Top 10) ──────────────")
+    q4 = conn.execute("""
+        SELECT
+            customer_id,
+            customer_name,
+            COUNT(DISTINCT order_id)        AS total_orders,
+            ROUND(SUM(total_price), 2)      AS total_spent,
+            ROUND(
+                SUM(total_price) /
+                NULLIF(COUNT(DISTINCT order_id), 0),
+            2) AS avg_ticket
+        FROM analytics_orders
+        WHERE status = 'delivered'
+        GROUP BY customer_id, customer_name
+        ORDER BY avg_ticket DESC
+        LIMIT 10
+    """).fetchdf()
+    print(q4.to_string(index=False))
+
+    print("\n── 5. Top 10 produtos mais vendidos ──────────────────")
+    q5 = conn.execute("""
+        SELECT
+            product_id,
+            product_name,
+            category,
+            SUM(quantity)              AS total_qty_sold,
+            ROUND(SUM(total_price), 2) AS total_revenue
+        FROM analytics_orders
+        GROUP BY product_id, product_name, category
+        ORDER BY total_qty_sold DESC
+        LIMIT 10
+    """).fetchdf()
+    print(q5.to_string(index=False))
+
+
 # ─────────────────────────── MAIN ───────────────────────────────
 
 def main() -> None:
@@ -138,6 +228,7 @@ def main() -> None:
     Executa o pipeline ETL completo:
     1. Extract  — lê CSVs e cria tabelas brutas
     2. Transform — cria tabelas staging e analítica consolidada
+    3. Analytics — responde as 5 perguntas de negócio
     """
     DB_PATH.parent.mkdir(parents=True, exist_ok=True)
 
@@ -145,6 +236,7 @@ def main() -> None:
 
     extract(conn)
     transform(conn)
+    run_analytics(conn)
 
     conn.close()
     print(f"\n[DONE] Pipeline concluído. Banco: {DB_PATH}")
