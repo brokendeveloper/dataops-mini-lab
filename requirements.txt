@@ -4,3 +4,6 @@ temporalio
 pymongo
 python-dotenv
 duckdb
+kafka-python
+pyspark==3.5.1
+pyarrow

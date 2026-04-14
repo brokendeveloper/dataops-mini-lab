@@ -5,4 +5,7 @@ __pycache__/
 .ipynb_checkpoints/
 .DS_Store
 data/raw/*.csv
+data/raw/airports.dat
+data/bronze/
+data/warehouse/
 *.duckdb
